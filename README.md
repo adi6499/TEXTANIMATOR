@@ -1,7 +1,7 @@
 # Animated Messages
 Type a message, pick an animation, press Copy, paste it in any chat. The message travels as a GIF (or a short video).
 
-Online: https://textanimator-one.vercel.app/ (Vercel publishes the `app` folder from every push to `main`; see `vercel.json`). Phones get Share, a PC gets Save video. Messages never leave the visitor's device.
+Online: https://textanimator-one.vercel.app/ (Vercel publishes the `app` folder from every push to `main`; see `vercel.json`). Phones get Share (a short video: a GIF shared from a web page stood still in WhatsApp), a PC gets Save video. Messages never leave the visitor's device.
 
 On this PC: `node tools/serve.mjs`, then open http://localhost:8280
 

@@ -86,13 +86,17 @@ function changed() {
 /* ---------- sending ---------- */
 const phone = window.AnimatedPhone;       // the Android app lends us its Share, WhatsApp and Save
 let way = phone ? 'share' : 'save';       // 'copy' with the local server, 'share' on phones, 'save' for the website on a PC
-const video = 'VideoEncoder' in window, touch = matchMedia('(pointer: coarse)').matches;
-// WhatsApp on a PC turns a pasted GIF into a still picture, so Copy uses a short video there.
-const best = () => (way !== 'share' && video ? 'mp4' : 'gif'), other = () => (best() === 'mp4' ? 'gif' : 'mp4');
+let video = 'VideoEncoder' in window; const touch = matchMedia('(pointer: coarse)').matches;
+// WhatsApp turns a GIF from a website, or one pasted on a PC, into a still picture, so those send a short video.
+// Our Android app hands its GIF over directly, and that one moves.
+const best = () => (!phone && video ? 'mp4' : 'gif'), other = () => (best() === 'mp4' ? 'gif' : 'mp4');
 const base64 = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });
 const note = (t) => { $('note').textContent = t; };
-const WORDS = { copy: 'Copy', share: 'Share', save: video ? 'Save video' : 'Save GIF' };
-function label() { $('go').textContent = typed() ? WORDS[way] : 'Type a message first'; }
+function label() {
+  $('go').textContent = !typed() ? 'Type a message first' : { copy: 'Copy', share: 'Share', save: video ? 'Save video' : 'Save GIF' }[way];
+  $('second').textContent = `${{ copy: 'Copy', share: 'Share', save: 'Save' }[way]} as ${other() === 'gif' ? 'GIF' : 'video'}`;
+  $('second').hidden = !video;
+}
 
 function download(file) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
@@ -104,7 +108,7 @@ async function send(format, how) {
   const slow = setTimeout(() => { main.textContent = 'Getting it ready…'; }, 150);
   let done = '';
   try {
-    const file = await make(format), kb = Math.round(file.size / 1024);
+    const file = await make(format).catch((e) => { if (format === 'mp4' && e.message !== 'old') throw new Error('video'); throw e; }), kb = Math.round(file.size / 1024);
     if (phone) {
       const r = phone.send(await base64(file), format, how);
       if (r !== 'ok') throw new Error(r);
@@ -115,10 +119,15 @@ async function send(format, how) {
       done = 'Copied ✓'; note(format === 'mp4' ? 'Now open the chat and press Ctrl + V' : 'GIF copied. Good for email and Telegram; WhatsApp shows it still.');
     } else if (how === 'share') {
       await navigator.share({ files: [file] });
+      note(format === 'mp4' ? 'If WhatsApp shows a GIF switch, turn it on and it plays by itself.' : '');
     } else { download(file); note(way === 'save' ? `Saved in Downloads. Now ${touch ? 'add it to' : 'drag it into'} your chat.` : `Saved in Downloads (${kb} KB)`); }
   } catch (e) {
     if (e.name === 'NotAllowedError') note('Ready now. Press Share once more.');
-    else if (format === 'mp4' && e.message === 'video') { ready.mp4 = null; note('The video could not be made here. Please use the GIF.'); }
+    else if (e.message === 'video') {
+      ready.mp4 = null;
+      if (phone) note('This phone could not make the video. Please use the GIF.');
+      else { video = false; make('gif'); note('No video on this phone or browser, so it is a GIF now. Press the button once more.'); }
+    }
     else if (e.message === 'old') note('Please update your browser, then try again.');
     else if (e.name !== 'AbortError') note(how === 'copy' ? 'Could not copy. Use Save GIF instead.' : 'That did not work. Please try again.');
   }
@@ -222,8 +231,6 @@ mark(); layoutBig(); layoutTiles(); changed(); requestAnimationFrame(frame);
   if (way === 'save' && touch) {
     try { if (navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'a.gif', { type: 'image/gif' })] })) way = 'share'; } catch { /* no sharing */ }
   }
-  $('second').textContent = { copy: 'Copy as GIF', share: 'Share as video', save: 'Save as GIF' }[way];
-  $('second').hidden = !video;
   $('save').hidden = way === 'save'; if (phone) { $('save').textContent = 'Save'; $('whatsapp').hidden = !phone.hasWhatsApp(); }
   changed();
 })();
