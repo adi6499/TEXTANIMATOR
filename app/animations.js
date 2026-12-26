@@ -16,7 +16,7 @@ export const LOOKS = [
 const FALLBACK = `'Nirmala UI','Noto Sans Devanagari','Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif`;
 export const FONTS = [
   { id: 'clean', name: 'Clean', css: `700 $px 'Segoe UI','SF Pro Display',Roboto,'Helvetica Neue',${FALLBACK}` },
-  { id: 'heavy', name: 'Heavy', css: `900 $px 'Arial Black','Segoe UI Black','Roboto Black',Roboto,${FALLBACK}` },
+  { id: 'heavy', name: 'Heavy', css: `900 $px 'Arial Black','Segoe UI Black','sans-serif-black',Roboto,${FALLBACK}` },
   { id: 'classic', name: 'Classic', css: `700 $px Georgia,'Noto Serif','Times New Roman',${FALLBACK}` },
   { id: 'hand', name: 'Hand', css: `700 $px 'Segoe Print','Bradley Hand','Comic Sans MS','Dancing Script',cursive,${FALLBACK}` },
 ];
@@ -57,6 +57,48 @@ function star(c, x, y, s, color, a = 1) {
 const dot = (c, x, y, r, color, a = 1) => {
   c.save(); c.globalAlpha *= a; c.fillStyle = color; c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); c.fill(); c.restore();
 };
+
+// Colour emoji are slow to draw at ever-changing sizes, so each one is drawn once and then moved as a picture.
+const stamps = new Map();
+function emoji(c, ch, x, y, size, r = 0, a = 1) {
+  if (size < 1 || a <= 0) return;
+  const px = size <= 40 ? 44 : size <= 76 ? 88 : 160, key = ch + px; let pic = stamps.get(key);   // ready-made sizes: shrinking a big picture is slow
+  if (!pic) {
+    const cv = new OffscreenCanvas(px * 1.5, px * 1.5), k = cv.getContext('2d', { willReadFrequently: true });
+    k.font = `${px}px 'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',sans-serif`; k.textAlign = 'center'; k.fillText(ch, px * 0.75, px * 1.1);
+    pic = cv.transferToImageBitmap();                    // a plain picture: copying from another canvas every time is slow
+    if (stamps.size > 60) stamps.clear(); stamps.set(key, pic);
+  }
+  c.save(); c.globalAlpha *= a; c.translate(x, y); c.rotate(r); c.imageSmoothingQuality = 'low'; const w = size * 1.5; c.drawImage(pic, -w / 2, -w / 2, w, w); c.restore();
+}
+function burst(c, s, p) {
+  if (p <= 0 || p >= 1) return;
+  for (let i = 0; i < 44; i++) {
+    const g = rnd(i, 3) * TAU, d = out3(p) * (90 + rnd(i, 4) * 210);
+    c.save(); c.globalAlpha *= clamp((1 - p) * 2); c.translate(s.W / 2 + Math.cos(g) * d, s.H / 2 + Math.sin(g) * d * 0.7 + 70 * p * p); c.rotate(i + p * 8);
+    c.fillStyle = PARTY[i % 6]; c.fillRect(-5, -3, 10, 6); c.restore();
+  }
+}
+const full = (c, s, m = {}) => whole(c, s, m, () => s.units.forEach((u) => piece(c, s, u, {})));
+
+/* ---------- dots: the finished message is read once and turned into dots ---------- */
+function toDots(s) {
+  const g = clamp(s.size / 13, 3, 6.5), cv = new OffscreenCanvas(s.W, s.H), c = cv.getContext('2d', { willReadFrequently: true });
+  c.font = fontAt(s.font, s.size); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; full(c, s);
+  const px = c.getImageData(0, 0, s.W, s.H).data, fg = [1, 3, 5].map((i) => parseInt(s.look.fg.slice(i, i + 2), 16));
+  s.dots = []; s.board = []; s.dotR = g * 0.47;
+  for (let y = g / 2; y < s.H; y += g) for (let x = g / 2; x < s.W; x += g) {
+    const i = (Math.floor(y) * s.W + Math.floor(x)) * 4;
+    if (px[i + 3] < 110) { s.board.push({ x, y }); continue; }
+    const own = Math.abs(px[i] - fg[0]) + Math.abs(px[i + 1] - fg[1]) + Math.abs(px[i + 2] - fg[2]) > 60;   // emoji keep their colours
+    s.dots.push({ x, y, c: own ? `rgb(${px[i] & 240} ${px[i + 1] & 240} ${px[i + 2] & 240})` : null });
+  }
+}
+function paint(c, s, at, color = (d) => d.c || s.look.fg) {
+  const by = new Map();
+  s.dots.forEach((d, i) => { const m = at(d, i); if (!m || m[2] <= 0) return; const k = color(d); if (!by.has(k)) by.set(k, []); by.get(k).push(m); });
+  for (const [k, list] of by) { c.fillStyle = k; c.beginPath(); for (const [x, y, r] of list) { c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); } c.fill(); }
+}
 
 /* ---------- decorations (all loop without a jump) ---------- */
 const deco = {
@@ -142,6 +184,86 @@ const deco = {
       c.fillStyle = '#b5532a'; c.beginPath(); c.moveTo(x - 17, y - 6); c.quadraticCurveTo(x, y + 18, x + 17, y - 6); c.fill();
     }
   },
+  emojirain(c, s, q) {
+    for (let i = 0; i < 20; i++) {
+      const p = frac(rnd(i) + q);
+      emoji(c, s.emojis[i % s.emojis.length], (i + 0.5) / 20 * s.W + (rnd(i, 1) - 0.5) * 20, p * (s.H + 60) - 30, 20 + rnd(i, 2) * 14, Math.sin(q * TAU + i) * 0.4, 0.8);
+    }
+  },
+  music(c, s, q) {
+    for (let i = 0; i < 14; i++) {
+      const p = frac(rnd(i) + q);
+      c.save(); c.translate(rnd(i, 1) * s.W + Math.sin(p * TAU * 2 + i) * 16, s.H + 20 - p * (s.H + 40)); c.rotate(Math.sin(p * TAU + i) * 0.35);
+      c.globalAlpha *= Math.sin(p * Math.PI); c.fillStyle = PARTY[i % 6]; c.strokeStyle = PARTY[i % 6]; c.lineWidth = 2.6;
+      c.beginPath(); c.ellipse(0, 0, 6.5, 4.8, -0.35, 0, TAU); c.fill();
+      c.beginPath(); c.moveTo(5.4, -1); c.lineTo(5.4, -23); c.quadraticCurveTo(8, -15, 14, -13); c.stroke(); c.restore();
+    }
+  },
+  bubbles(c, s, q) {
+    for (let i = 0; i < 20; i++) {
+      const p = frac(rnd(i) + q), r = 7 + rnd(i, 2) * 17, x = rnd(i, 1) * s.W + Math.sin(p * TAU + i) * 12, y = s.H + 30 - p * (s.H + 60);
+      c.save(); c.strokeStyle = ['#3aa0ff', '#8a7bff', '#25c2a0'][i % 3]; c.lineWidth = 2; c.globalAlpha *= 0.75; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+      c.beginPath(); c.arc(x, y, r * 0.65, Math.PI * 1.05, Math.PI * 1.45); c.stroke(); c.restore();
+    }
+  },
+  rain(c, s, q) {
+    c.save(); c.strokeStyle = s.look.id === 'white' || s.look.id === 'blue' ? '#5b9dff' : '#b9d8ff'; c.lineWidth = 2.2; c.lineCap = 'round'; c.globalAlpha *= 0.75; c.beginPath();
+    for (let i = 0; i < 60; i++) {
+      const p = frac(rnd(i) + q * (2 + (i % 2))), x = rnd(i, 1) * (s.W + 60) - p * 40, y = p * (s.H + 40) - 20;
+      c.moveTo(x, y); c.lineTo(x - 3, y + 14);
+    }
+    c.stroke(); c.restore();
+  },
+  fire(c, s, q) {
+    for (let i = 0; i < 17; i++) {
+      const x = i / 16 * s.W, f = 1 + 0.28 * Math.sin(q * TAU * (4 + (i % 3)) + i * 2.1), l = Math.sin(q * TAU * 3 + i * 1.7) * 7;
+      for (const [w, h, col] of [[23, 62, '#ff4d1c'], [16, 42, '#ff9500'], [9, 23, '#ffe45c']]) {
+        c.fillStyle = col; c.beginPath(); c.moveTo(x + l, s.H - h * f);
+        c.quadraticCurveTo(x + w * 1.3, s.H - h * 0.35, x + w * 0.7, s.H + 2); c.lineTo(x - w * 0.7, s.H + 2);
+        c.quadraticCurveTo(x - w * 1.3, s.H - h * 0.35, x + l, s.H - h * f); c.fill();
+      }
+    }
+  },
+  kites(c, s, q) {
+    for (let i = 0; i < 5; i++) {
+      const x = (i + 0.5) / 5 * s.W + Math.sin(q * TAU + i * 2) * 20, y = (i % 2 ? s.H * 0.8 : 34) + Math.cos(q * TAU + i) * 12, col = PARTY[i % 6];
+      c.save(); c.translate(x, y); c.rotate(Math.sin(q * TAU + i) * 0.3);
+      c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 22);
+      for (let k = 1; k <= 8; k++) c.lineTo(Math.sin(k * 0.9 - q * TAU * 3 + i) * 5, 22 + k * 5); c.stroke();
+      c.fillStyle = col; c.beginPath(); c.moveTo(0, -22); c.lineTo(17, 0); c.lineTo(0, 22); c.lineTo(-17, 0); c.fill();
+      c.fillStyle = PARTY[(i + 2) % 6]; c.beginPath(); c.moveTo(0, -22); c.lineTo(17, 0); c.lineTo(-17, 0); c.fill(); c.restore();
+    }
+  },
+  disco(c, s, q) {
+    for (let i = 0; i < 7; i++) dot(c, s.W * (0.5 + 0.48 * Math.sin(q * TAU + i * 0.9)), s.H * (0.5 + 0.45 * Math.cos(q * TAU * 2 + i * 1.7)), 40 + 14 * Math.sin(q * TAU * 2 + i), PARTY[i % 6], 0.38);
+    for (const [k, ch] of ['🕺', '💃', '🕺', '💃'].entries()) emoji(c, ch, s.W * (k + 0.5) / 4, s.H - 27 - Math.abs(Math.sin(q * TAU * 2 + k)) * 9, 38, Math.sin(q * TAU * 2 + k * 2) * 0.22);
+  },
+  monkeys(c, s, q) {
+    for (const [k, ch] of ['🙈', '🙉', '🙊'].entries()) {
+      const p = clamp(frac(q * 2 - k * 0.2) / 0.45); emoji(c, ch, s.W / 2 + (k - 1) * 76, s.H - 29 - Math.sin(p * Math.PI) * 13, 44, Math.sin(q * TAU * 2 + k) * 0.12);
+    }
+  },
+  cat(c, s, q) {
+    const up = 1 - 0.55 * clamp(Math.abs(frac(q) - 0.92) < 0.07 ? 1 - Math.abs(frac(q) - 0.92) / 0.07 : 0), x = s.W / 2, y = s.H + 26 - 46 * up;
+    const look = Math.sin(q * TAU) * 6, shut = Math.abs(frac(q * 2) - 0.45) < 0.035, fur = '#f59b3a', dark = '#7a3f0a';
+    c.save(); c.fillStyle = fur;
+    for (const d of [-1, 1]) {
+      c.fillStyle = fur; c.beginPath(); c.moveTo(x + d * 42, y - 14); c.lineTo(x + d * 36, y - 56); c.lineTo(x + d * 8, y - 36); c.fill();
+      c.fillStyle = '#ffc9c9'; c.beginPath(); c.moveTo(x + d * 35, y - 22); c.lineTo(x + d * 32, y - 46); c.lineTo(x + d * 16, y - 34); c.fill();
+    }
+    c.fillStyle = fur; c.beginPath(); c.ellipse(x, y, 47, 40, 0, 0, TAU); c.fill();
+    for (const d of [-1, 1]) {
+      if (shut) { c.strokeStyle = dark; c.lineWidth = 3; c.beginPath(); c.moveTo(x + d * 18 - 8, y - 10); c.lineTo(x + d * 18 + 8, y - 10); c.stroke(); }
+      else { dot(c, x + d * 18, y - 10, 10, '#ffffff'); dot(c, x + d * 18 + look * 0.7, y - 10, 5.4, '#1d1d1f'); }
+      c.strokeStyle = dark; c.lineWidth = 1.6; c.beginPath(); for (const k of [-3, 3]) { c.moveTo(x + d * 26, y + 5 + k * 0.6); c.lineTo(x + d * 56, y + 4 + k * 2); } c.stroke();
+    }
+    c.fillStyle = '#e0576b'; c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x + 5, y); c.lineTo(x, y + 6); c.fill();
+    for (const d of [-1, 1]) {                       // paws; the right one waves
+      const w = d > 0 ? Math.max(0, Math.sin(q * TAU * 4)) * 20 * up : 0;
+      c.fillStyle = '#ffd9a8'; c.beginPath(); c.ellipse(x + d * 66, s.H - 7 - w, 14, 13, 0, 0, TAU); c.fill();
+    }
+    c.restore();
+  },
 };
 
 /* ---------- the animations ----------
@@ -151,6 +273,58 @@ export const ANIMATIONS = [
   { id: 'pop', name: 'Pop', group: 'fun', kind: 'enter', step: 0.06, dur: 0.45, f: (p) => ({ s: Math.max(0, back(p)) }) },
   { id: 'type', name: 'Typewriter', group: 'calm', kind: 'enter', step: 0.075, dur: 0.01, caret: true, f: (p) => ({ a: p >= 1 ? 1 : 0 }) },
   { id: 'wave', name: 'Wave', group: 'fun', kind: 'loop', T: 2.4, f: (q, u, s) => ({ dy: Math.sin(q * TAU * 2 - u.x / 45) * s.size * 0.16 }) },
+  { id: 'dots', name: 'Dots', group: 'dots', kind: 'scene', unit: 'line', dots: true, len: 2, draw(c, s, e) {
+    paint(c, s, (d, i) => { const p = clamp((e - d.x / s.W * 0.8 - rnd(i, 7) * 0.25) / 0.95); if (p <= 0) return null;
+      const k = 1 - out3(p), g = rnd(i, 8) * TAU, r = 60 + rnd(i, 9) * 210; return [d.x + Math.cos(g + k * 2) * r * k, d.y + Math.sin(g + k * 2) * r * k, s.dotR * (0.5 + 0.5 * p)]; }); } },
+  { id: 'dotboard', name: 'Dot board', group: 'dots', kind: 'loop', T: 2.4, unit: 'line', dots: true, bg: '#101014', fg: '#ffffff', draw(c, s, q) {
+    c.fillStyle = '#26262d'; c.beginPath();
+    for (const d of s.board) { c.moveTo(d.x + s.dotR * 0.6, d.y); c.arc(d.x, d.y, s.dotR * 0.6, 0, TAU); } c.fill();
+    paint(c, s, (d) => [d.x, d.y, s.dotR], (d) => d.c || `hsl(${Math.floor(frac(d.x / s.W - q) * 24) * 15} 95% 62%)`); } },
+  { id: 'dotwave', name: 'Dot wave', group: 'dots', kind: 'loop', T: 2, unit: 'line', dots: true, draw(c, s, q) {
+    paint(c, s, (d) => { const w = Math.sin(q * TAU - d.x / 55); return [d.x, d.y + w * s.dotR * 1.3, s.dotR * (0.86 + 0.3 * w)]; }); } },
+  { id: 'emojirain', name: 'Emoji rain', group: 'fun', kind: 'loop', T: 3.4, under: 'emojirain', unit: 'all', f: (q) => ({ s: 1 + 0.03 * Math.sin(q * TAU * 2) }) },
+  { id: 'cat', name: 'Peeking cat', group: 'fun', kind: 'loop', T: 3.6, under: 'cat', padBottom: 78, unit: 'all', f: () => ({}) },
+  { id: 'train', name: 'Train', group: 'fun', kind: 'scene', unit: 'line', len: 2.6, draw(c, s, e) {
+    const p = clamp(e / 1.8), left = Math.min(...s.units.map((u) => u.x - u.w / 2)), dx = (1 - out3(p)) * (s.W + 90), go = Math.max(0, e - 1.5);
+    const x = left + dx - 44 - go * go * 420, y = s.H / 2 + Math.sin(e * 22) * 1.5;
+    c.save(); c.translate(dx, 0); full(c, s); c.restore();
+    if (x < -300) return;
+    for (let i = 0; i < 5; i++) { const k = frac(e * 1.6 + i / 5); dot(c, x + 8 + k * 60, y - 38 - k * 34, 5 + k * 9, s.dark ? '#d5d9e2' : '#9aa3b2', 0.75 * (1 - k)); }
+    emoji(c, '🚂', x, y, 64); } },
+  { id: 'cricket', name: 'Cricket shot', group: 'fun', kind: 'scene', unit: 'letter', len: 1.9, draw(c, s, e) {
+    const hit = 0.62, bx = 88, by = s.H - 50, k = clamp((e - hit + 0.14) / 0.2), out = clamp((e - 1.5) / 0.35);
+    if (e < hit) dot(c, s.W + 20 - (s.W - bx - 10) * (e / hit), by - 10 - Math.abs(Math.sin(e / hit * Math.PI * 1.5)) * 46, 10, '#d3222a');
+    else { const p = clamp((e - hit) / 0.8), x = bx + 20 + p * (s.W - 40), y = by - 20 - p * (s.H + 60); dot(c, x, y, 10 + p * 9, '#d3222a'); }
+    s.units.forEach((u) => { const p = clamp((e - hit - u.i * Math.min(0.03, 0.5 / s.units.length)) / 0.6); if (p > 0) { const b = back(p); piece(c, s, u, { dx: (bx + 20 - u.x) * (1 - b), dy: (by - 20 - u.y) * (1 - b), s: Math.max(0.05, b), r: (1 - p) * 5 }); } });
+    if (out < 1) {
+      c.save(); c.globalAlpha *= 1 - out; c.translate(bx - 26, by - 44); c.rotate(0.75 - inOut(k) * 2.1);
+      c.fillStyle = '#2b5fd9'; c.fillRect(-4, -4, 8, 30); c.fillStyle = '#e2b06a'; c.beginPath(); c.roundRect(-11, 24, 22, 62, 7); c.fill(); c.restore(); } } },
+  { id: 'gift', name: 'Gift box', group: 'party', kind: 'scene', unit: 'line', len: 2, draw(c, s, e) {
+    const p = clamp((e - 1.2) / 0.45), y = s.H / 2;
+    if (p < 1) emoji(c, '🎁', s.W / 2 + Math.sin(e * 42) * 7 * clamp(e / 1.2), y, 104 * out3(clamp(e / 0.25)) * (1 + p * 0.8), Math.sin(e * 34) * 0.13 * clamp(e / 1.2), 1 - p);
+    if (p > 0) { burst(c, s, clamp((e - 1.2) / 1.2)); full(c, s, { s: Math.max(0.01, back(p)), a: p }); } } },
+  { id: 'countdown', name: '3 2 1', group: 'party', kind: 'scene', unit: 'line', len: 2.9, draw(c, s, e) {
+    const n = Math.floor(e / 0.6), p = frac(e / 0.6);
+    if (n < 3) { c.save(); c.globalAlpha *= clamp((1 - p) * 4); c.translate(s.W / 2, s.H / 2); const k = 1.5 - 0.5 * out3(clamp(p * 3)); c.scale(k, k); c.font = fontAt(s.font, 150); c.fillStyle = PARTY[[0, 1, 2][n]]; c.fillText(String(3 - n), 0, 52); c.restore(); }
+    else { burst(c, s, clamp((e - 1.8) / 1.1)); full(c, s, { s: Math.max(0.01, back(clamp((e - 1.8) / 0.4))) }); } } },
+  { id: 'rocket', name: 'Rocket', group: 'fun', kind: 'scene', unit: 'line', len: 1.9, draw(c, s, e) {
+    const p = clamp(e / 1.2), y = s.H + 50 - e * e * 0.62 * (s.H + 150), dy = (1 - out3(p)) * (s.H * 0.9);
+    c.save(); c.translate(0, dy); full(c, s, { a: clamp(p * 2.5) }); c.restore();
+    if (y < -160) return;
+    for (let i = 0; i < 9; i++) { const k = frac(e * 3 + i / 9); dot(c, s.W / 2 + (rnd(i, 4) - 0.5) * 34 * k, y + 34 + k * 74, 11 * (1 - k), k < 0.4 ? '#ffd24a' : '#ff7a2f', 0.9); }
+    emoji(c, '🚀', s.W / 2, y, 72, -Math.PI / 4); } },
+  { id: 'monkeys', name: 'Monkeys', group: 'fun', kind: 'loop', T: 2.4, under: 'monkeys', padBottom: 66, unit: 'all', f: () => ({}) },
+  { id: 'neon', name: 'Neon sign', group: 'bold', kind: 'loop', T: 3, unit: 'line', bg: '#0d0d14', neon: true, draw(c, s, q) {
+    const off = [0.31, 0.35, 0.62].some((k) => Math.abs(q - k) < 0.013), a = off ? 0.25 : 1;
+    c.save(); c.shadowColor = s.look.fg; c.shadowBlur = off ? 0 : (16 + 5 * Math.sin(q * TAU * 2)) * s.zoom(c); c.strokeStyle = s.look.fg; c.lineWidth = 3; c.globalAlpha *= a;
+    c.beginPath(); c.roundRect(12, 12, s.W - 24, s.H - 24, 22); c.stroke(); full(c, s); c.restore(); } },
+  { id: 'disco', name: 'Disco', group: 'party', kind: 'loop', T: 2.4, under: 'disco', padBottom: 60, f: (q, u, s) => ({ dy: -Math.abs(Math.sin(q * TAU * 2 + u.i)) * s.size * 0.12 }) },
+  { id: 'fire', name: 'On fire', group: 'bold', kind: 'loop', T: 1.6, under: 'fire', padBottom: 62, unit: 'all', f: () => ({}) },
+  { id: 'kites', name: 'Kites', group: 'party', kind: 'loop', T: 4, under: 'kites', unit: 'all', f: () => ({}) },
+  { id: 'music', name: 'Music', group: 'love', kind: 'loop', T: 3.2, under: 'music', f: (q, u, s) => ({ dy: Math.sin(q * TAU * 2 + u.i * 0.5) * s.size * 0.06 }) },
+  { id: 'rain', name: 'Rain', group: 'calm', kind: 'loop', T: 2, under: 'rain', unit: 'all', f: () => ({}) },
+  { id: 'bubbles', name: 'Bubbles', group: 'calm', kind: 'loop', T: 4, under: 'bubbles', unit: 'word', f: (q, u, s) => ({ dy: Math.sin(q * TAU + u.i) * s.size * 0.05 }) },
+  { id: 'domino', name: 'Domino', group: 'fun', kind: 'enter', step: 0.07, dur: 0.6, f: (p, u, s) => { const k = 1 - bounce(p); return { r: k * -1.5, dx: k * -s.size * 0.3, dy: k * s.size * 0.3, a: clamp(p * 5) }; } },
   { id: 'hearts', name: 'Hearts', group: 'love', kind: 'loop', T: 3.2, under: 'hearts', unit: 'all', f: (q) => ({ s: 1 + 0.03 * Math.sin(q * TAU * 2) }) },
   { id: 'confetti', name: 'Confetti', group: 'party', kind: 'loop', T: 3.2, under: 'confetti', unit: 'word', f: (q, u) => ({ s: 1 + 0.05 * Math.sin(q * TAU * 2 + u.i) }) },
   { id: 'words', name: 'Word by word', group: 'bold', kind: 'words' },
@@ -252,15 +426,20 @@ const TALL = [[270, 44], [340, 38], [440, 32], [560, 26], [680, 16]];
 /** One message + one animation, laid out and ready to draw. `fixedH` is used by the small tiles. */
 export function makeScene(c, { text, anim, look, font, fixedH }) {
   const A = ANIMATIONS.find((a) => a.id === anim) || ANIMATIONS[0];
-  const L = LOOKS.find((l) => l.id === look) || LOOKS[0], F = FONTS.find((f) => f.id === font) || FONTS[0];
+  const L0 = LOOKS.find((l) => l.id === look) || LOOKS[0], F = FONTS.find((f) => f.id === font) || FONTS[0];
+  const glow = ['#ff4fd8', '#39e6ff', '#4d9bff', '#3dff9a', '#ff5c8a', '#ffe34d', '#ff9040', '#b48cff'][LOOKS.indexOf(L0)];
+  const L = A.bg ? { ...L0, bg: A.bg, fg: A.neon ? glow : A.fg } : L0;     // boards and neon signs are always dark
   const W = BASE_W, pad = A.padBottom || 0, clean = text.trim() || ' ';
   const box = fit(c, clean, F, W, fixedH ? [[fixedH, 16]] : TALL, pad);
   const unit = A.unit === 'all' ? 'line' : A.unit || 'letter';
   const s = { A, look: L, font: F, W, H: box.H, size: box.size, units: place(c, box, F, W, unit, pad), pad,
     dark: parseInt(L.bg.slice(1, 3), 16) * 0.3 + parseInt(L.bg.slice(3, 5), 16) * 0.59 + parseInt(L.bg.slice(5, 7), 16) * 0.11 < 110 };
+  s.zoom = (ctx) => ctx.getTransform().a;            // shadows ignore canvas scaling
+  const found = letters(clean).filter((g) => /\p{Extended_Pictographic}/u.test(g)); s.emojis = found.length ? [...new Set(found)] : ['😂', '❤️', '🎉', '😍'];
   const words = clean.split(/\s+/), hold = clamp(0.9 + 0.2 * words.length, 1.4, 4);
   s.out = 0.28;
   if (A.kind === 'loop') s.T = A.T;
+  if (A.kind === 'scene') s.T = s.out + A.len + hold;
   if (A.kind === 'enter') {
     s.step = Math.min(A.step, 2.6 / s.units.length);
     s.T = s.out + s.step * s.units.length + A.dur + hold;
@@ -274,6 +453,7 @@ export function makeScene(c, { text, anim, look, font, fixedH }) {
     s.beat = per > 1 ? 0.55 : 0.42; s.T = s.out + s.beat * s.chunks.length + 0.4 + hold;
   }
   if (A.kind === 'typing') s.T = s.out + 1.5 + 0.4 + hold;
+  if (A.dots) toDots(s);
   return s;
 }
 
@@ -301,14 +481,17 @@ export function render(c, s, time) {
   if (A.under) deco[A.under](c, s, q);
 
   if (A.kind === 'loop') {
-    if (A.unit === 'all') whole(c, s, A.f(q, null, s), () => s.units.forEach((u) => piece(c, s, u, {})));
+    if (A.draw) A.draw(c, s, q);
+    else if (A.unit === 'all') whole(c, s, A.f(q, null, s), () => s.units.forEach((u) => piece(c, s, u, {})));
     else for (const u of s.units) piece(c, s, u, A.f(q, u, s));
   } else if (t < s.out) {
     // The very first picture is the finished message, so still thumbnails are never blank.
-    whole(c, s, { a: 1 - t / s.out }, () => s.units.forEach((u) => piece(c, s, u, {})));
+    if (A.dots) paint(c, s, (d) => [d.x, d.y, s.dotR]); else full(c, s);
+    c.save(); c.globalAlpha = t / s.out; c.fillStyle = s.look.bg; c.fillRect(0, 0, s.W, s.H); c.restore();   // fades evenly, also where Hindi letters touch
   } else {
     const e = t - s.out;
-    if (A.kind === 'enter') {
+    if (A.kind === 'scene') A.draw(c, s, e);
+    else if (A.kind === 'enter') {
       let last = -1;
       for (const u of s.units) {
         const p = clamp((e - u.i * s.step) / A.dur), m = A.f(p, u, s);

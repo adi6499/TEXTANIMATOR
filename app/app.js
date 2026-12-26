@@ -2,7 +2,7 @@ import { ANIMATIONS, LOOKS, FONTS, makeScene, render } from './animations.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLE = 'Hello! 👋';
-const GROUPS = [['all', 'All'], ['fun', 'Fun'], ['party', 'Celebrate'], ['love', 'Love'], ['calm', 'Calm'], ['bold', 'Bold']];
+const GROUPS = [['all', 'All'], ['fun', 'Fun'], ['dots', 'Dots'], ['party', 'Celebrate'], ['love', 'Love'], ['calm', 'Calm'], ['bold', 'Bold']];
 const kept = (() => { try { return JSON.parse(localStorage.getItem('style')) || {}; } catch { return {}; } })();
 const has = (list, id) => list.some((x) => x.id === id);
 const state = {
@@ -68,17 +68,22 @@ function make(format) {                   // the same message is never made twic
   }
   return ready[format];
 }
+const BUTTONS = () => [$('go'), $('whatsapp'), $('second'), $('save')];
 function changed() {
   ready.gif = ready.mp4 = null; clearTimeout(timer); note('');
   const on = !!typed();
-  for (const b of [$('go'), $('asVideo'), $('save')]) b.disabled = !on;
+  for (const b of BUTTONS()) b.disabled = !on;
   label();
-  if (on) timer = setTimeout(() => make('gif'), 350);
+  if (on) timer = setTimeout(() => make(best()), 350);
   try { localStorage.setItem('style', JSON.stringify({ anim: state.anim, look: state.look, font: state.font })); } catch { /* private window */ }
 }
 
 /* ---------- sending ---------- */
-let way = 'save';                         // 'copy' on this PC, 'share' on phones, otherwise 'save'
+const phone = window.AnimatedPhone;       // the Android app lends us its Share, WhatsApp and Save
+let way = phone ? 'share' : 'save';       // 'copy' on this PC, 'share' on phones, otherwise 'save'
+// WhatsApp on a PC turns a pasted GIF into a still picture, so Copy uses a short video there.
+const best = () => (way === 'copy' ? 'mp4' : 'gif'), other = () => (way === 'copy' ? 'gif' : 'mp4');
+const base64 = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });
 const note = (t) => { $('note').textContent = t; };
 const WORDS = { copy: 'Copy', share: 'Share', save: 'Save GIF' };
 function label() { $('go').textContent = typed() ? WORDS[way] : 'Type a message first'; }
@@ -88,21 +93,26 @@ function download(file) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 async function send(format, how) {
-  const buttons = [$('go'), $('asVideo'), $('save')], main = $('go');
+  const buttons = BUTTONS(), main = $('go');
   buttons.forEach((b) => { b.disabled = true; });
   const slow = setTimeout(() => { main.textContent = 'Getting it ready…'; }, 150);
   let done = '';
   try {
     const file = await make(format), kb = Math.round(file.size / 1024);
-    if (how === 'copy') {
+    if (phone) {
+      const r = phone.send(await base64(file), format, how);
+      if (r !== 'ok') throw new Error(r);
+      if (how === 'save') note('Saved in your Gallery');
+    } else if (how === 'copy') {
       const r = await fetch('/api/copy', { method: 'POST', body: file });
       if (!r.ok) throw new Error('copy');
-      done = 'Copied ✓'; note('Now open the chat and press Ctrl + V');
+      done = 'Copied ✓'; note(format === 'mp4' ? 'Now open the chat and press Ctrl + V' : 'GIF copied. Good for email and Telegram; WhatsApp shows it still.');
     } else if (how === 'share') {
       await navigator.share({ files: [file] });
     } else { download(file); note(`Saved in Downloads (${kb} KB)`); }
   } catch (e) {
     if (e.name === 'NotAllowedError') note('Ready now. Press Share once more.');
+    else if (format === 'mp4' && e.message === 'video') { ready.mp4 = null; note('This phone could not make the video. Please use the GIF.'); }
     else if (e.name !== 'AbortError') note(how === 'copy' ? 'Could not copy. Use Save GIF instead.' : 'That did not work. Please try again.');
   }
   clearTimeout(slow);
@@ -147,18 +157,39 @@ $('text').oninput = () => {
   clearTimeout(settle); settle = setTimeout(layoutTiles, 120);
 };
 $('text').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && typed()) { e.preventDefault(); $('go').click(); } };
-$('go').onclick = () => send('gif', way);
-$('asVideo').onclick = () => send('mp4', way);
+$('go').onclick = () => send(best(), way);
+$('second').onclick = () => send(other(), way);
+$('whatsapp').onclick = () => send('gif', 'whatsapp');
 $('save').onclick = () => send('gif', 'save');
+
+/* ---------- fun extras ---------- */
+const READY = [['Good morning ☀️', 'rise', 'yellow'], ['Happy birthday! 🎂', 'gift', 'pink'], ['Thank you 🙏', 'petals', 'white'], ['Congratulations! 🎉', 'countdown', 'white'],
+  ['Happy New Year! 🎆', 'fireworks', 'navy'], ['I love you ❤️', 'hearts', 'pink'], ['Sorry 🥺', 'rain', 'blue'], ['Good night 🌙', 'snow', 'navy'], ['Party time! 🕺', 'disco', 'black'],
+  ['शुभ प्रभात 🌸', 'petals', 'yellow'], ['गणपती बाप्पा मोरया! 🙏', 'diyas', 'orange'], ['धन्यवाद 🙏', 'dots', 'green'], ['OK 👍', 'stamp', 'green'], ['Miss you 🥹', 'cat', 'blue'], ['Let’s go! 🚀', 'rocket', 'black']];
+function show() { mark(); layoutBig(); layoutTiles(); changed(); if (innerWidth > 860) $('grid').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+for (const [text, anim, look] of READY) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
+  b.onclick = () => { $('text').value = state.text = text; Object.assign(state, { anim, look }); $('ready').hidden = false; show(); };
+  $('ready').append(b);
+}
+// Ready messages step aside once you write your own.
+$('text').addEventListener('input', () => { $('ready').hidden = !!typed() && !READY.some((r) => r[0] === typed()); });
+$('dice').onclick = () => {
+  const other = (list, now) => { const l = list.filter((x) => x.id !== now); return l[Math.floor(Math.random() * l.length)].id; };
+  state.group = 'all'; for (const t of tiles) t.el.hidden = false;
+  Object.assign(state, { anim: other(ANIMATIONS, state.anim), look: other(LOOKS, state.look), font: other(FONTS, state.font) }); show();
+};
+window.takeText = (t) => { $('text').value = state.text = String(t).slice(0, 240); $('ready').hidden = true; show(); };   // text sent to the phone app from another app
 
 state.text = $('text').value;
 mark(); layoutBig(); layoutTiles(); changed(); requestAnimationFrame(frame);
 
 (async () => {
-  try { const r = await fetch('/api/copy'); if (r.ok && (await r.json()).copy) way = 'copy'; } catch { /* not on this PC */ }
-  if (way !== 'copy') {
+  if (!phone) try { const r = await fetch('/api/copy'); if (r.ok && (await r.json()).copy) way = 'copy'; } catch { /* not on this PC */ }
+  if (way === 'save') {
     try { if (navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'a.gif', { type: 'image/gif' })] })) way = 'share'; } catch { /* no sharing */ }
   }
-  $('asVideo').textContent = { copy: 'Copy as video', share: 'Share as video', save: 'Save as video' }[way];
-  $('save').hidden = way === 'save'; label();
+  $('second').textContent = { copy: 'Copy as GIF', share: 'Share as video', save: 'Save as video' }[way];
+  $('save').hidden = way === 'save'; if (phone) { $('save').textContent = 'Save'; $('whatsapp').hidden = !phone.hasWhatsApp(); }
+  changed();
 })();

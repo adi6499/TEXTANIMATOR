@@ -11,15 +11,17 @@
 <body>
 <main>
   <section class="make" aria-label="Your message">
-    <h1>Animated Messages</h1>
+    <div class="top"><h1>Animated Messages</h1><button id="dice" type="button">🎲 Surprise me</button></div>
     <textarea id="text" rows="2" maxlength="240" placeholder="Type your message" aria-label="Your message" autofocus></textarea>
+    <div class="ready" id="ready" role="group" aria-label="Ready messages"></div>
     <div class="stage"><canvas id="big" role="img" aria-label="Preview of your animated message"></canvas></div>
     <div class="row looks" id="looks" role="group" aria-label="Colour"></div>
     <div class="row fonts" id="fonts" role="group" aria-label="Letter style"></div>
     <div class="send">
       <button id="go" class="main" disabled>Type a message first</button>
       <div class="more">
-        <button id="asVideo" class="link" disabled>Copy as video</button>
+        <button id="whatsapp" class="link" disabled hidden>WhatsApp</button>
+        <button id="second" class="link" disabled>Copy as GIF</button>
         <button id="save" class="link" disabled>Save GIF</button>
       </div>
       <p id="note" role="status" aria-live="polite"></p>

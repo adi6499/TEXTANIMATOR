@@ -1,10 +1,10 @@
 {
   "name": "animated-messages",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "1.1.0",
+  "description": "Type a message, pick an animation, send it anywhere.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node tools/serve.mjs",
+    "android": "node tools/build-android.mjs"
   },
   "keywords": [],
   "author": "",
@@ -13,5 +13,6 @@
   "dependencies": {
     "gifenc": "^1.0.3",
     "mp4-muxer": "^5.2.2"
-  }
+  },
+  "private": true
 }

@@ -15,7 +15,15 @@ textarea:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 1px va
 .row { display:flex; gap:8px; margin-bottom:12px; }
 .looks button { width:34px; height:34px; border-radius:50%; border:1px solid var(--line); padding:0; font-weight:700; font-size:14px; }
 .looks button[aria-pressed=true] { box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue); }
-.fonts button,.chips button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 14px; font-size:14px; min-height:34px; }
+.top { display:flex; align-items:center; margin-bottom:14px; }
+.top h1 { margin:0; }
+.ready { display:flex; gap:8px; overflow-x:auto; margin-top:10px; scrollbar-width:none; }
+.ready[hidden],.link[hidden] { display:none; }
+.ready button { flex:none; }
+#dice { margin-left:auto; flex:none; }
+.fonts,#fonts { min-width:0; overflow-x:auto; scrollbar-width:none; }
+#fonts button { flex:none; }
+.ready button,#dice,.fonts button,.chips button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 14px; font-size:14px; min-height:34px; }
 .fonts button[aria-pressed=true],.chips button[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
 .main { width:100%; border:0; border-radius:14px; background:var(--blue); color:var(--on); font-size:18px; font-weight:600; padding:14px; margin-top:4px; transition:transform .15s; }
 .main:active:not(:disabled) { transform:scale(.98); }
@@ -33,7 +41,7 @@ textarea:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 1px va
 @media (max-width:860px) {
   main { display:block; padding:16px 16px 150px; }
   .make { position:static; }
-  h1 { font-size:19px; margin-bottom:12px; }
+  h1 { font-size:19px; }
   .stage canvas { max-height:34vh; }
   .looks { justify-content:space-between; }
   .chips { flex-wrap:nowrap; overflow-x:auto; margin:20px -16px 14px; padding:0 16px; scrollbar-width:none; }
