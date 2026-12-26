@@ -44,10 +44,10 @@ function frame(now) {
   render(bigC, bigScene, (now - bigStart) / 1000);
   if (now - lastTiles < 32) return;
   lastTiles = now;
-  let prepared = 0;                          // new tiles are prepared one per round, so scrolling never sticks
+  const begun = performance.now();           // new tiles get a little time per round, so scrolling never sticks
   for (const t of tiles) {
     if (!t.seen || t.el.hidden) continue;
-    if (!t.scene) { if (prepared++) continue; t.c.setTransform(1, 0, 0, 1, 0, 0); t.scene = makeScene(t.c, t.want); }
+    if (!t.scene) { if (performance.now() - begun > 12) continue; t.c.setTransform(1, 0, 0, 1, 0, 0); t.scene = makeScene(t.c, t.want); }
     const still = calmMotion.matches && !t.hover;
     if (still && t.drawn === t.scene) continue;
     t.c.setTransform(t.k, 0, 0, t.k, 0, 0); render(t.c, t.scene, still ? 0 : now / 1000); t.drawn = t.scene;
@@ -191,7 +191,7 @@ const READY = {
 };
 const EVERY = Object.values(READY).flat();
 const FIRST = ['Happy New Year! 🎆', 'Good morning ☀️', 'Happy birthday! 🎂', 'Thank you 🙏', 'Congratulations! 🎉', 'I love you ❤️', 'LOL 😂', 'शुभ प्रभात 🌸', 'गणपती बाप्पा मोरया! 🙏', 'Good night 🌙', 'OK 👍'];
-function show() { mark(); layoutBig(); layoutTiles(); changed(); if (innerWidth > 860) $('grid').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+function show() { mark(); layoutBig(); layoutTiles(); changed(); if (innerWidth > 860) $('grid').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }); }
 function readyButton([text, anim, look]) {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
   b.onclick = () => { $('text').value = state.text = text; Object.assign(state, { anim, look }); $('ready').hidden = false; $('all').close(); show(); if (innerWidth <= 860) scrollTo({ top: 0 }); };
