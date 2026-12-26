@@ -63,6 +63,7 @@ worker.onmessage = ({ data }) => {
   if (data.error) w.reject(new Error(data.error));
   else w.resolve(new File([data.bytes], `message.${data.format}`, { type: data.format === 'gif' ? 'image/gif' : 'video/mp4' }));
 };
+worker.onerror = () => { for (const w of waiting.values()) w.reject(new Error('old')); waiting.clear(); };   // a browser too old for this
 function make(format) {                   // the same message is never made twice
   if (!ready[format]) {
     const id = ++job;
@@ -84,12 +85,13 @@ function changed() {
 
 /* ---------- sending ---------- */
 const phone = window.AnimatedPhone;       // the Android app lends us its Share, WhatsApp and Save
-let way = phone ? 'share' : 'save';       // 'copy' on this PC, 'share' on phones, otherwise 'save'
+let way = phone ? 'share' : 'save';       // 'copy' with the local server, 'share' on phones, 'save' for the website on a PC
+const video = 'VideoEncoder' in window, touch = matchMedia('(pointer: coarse)').matches;
 // WhatsApp on a PC turns a pasted GIF into a still picture, so Copy uses a short video there.
-const best = () => (way === 'copy' ? 'mp4' : 'gif'), other = () => (way === 'copy' ? 'gif' : 'mp4');
+const best = () => (way !== 'share' && video ? 'mp4' : 'gif'), other = () => (best() === 'mp4' ? 'gif' : 'mp4');
 const base64 = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });
 const note = (t) => { $('note').textContent = t; };
-const WORDS = { copy: 'Copy', share: 'Share', save: 'Save GIF' };
+const WORDS = { copy: 'Copy', share: 'Share', save: video ? 'Save video' : 'Save GIF' };
 function label() { $('go').textContent = typed() ? WORDS[way] : 'Type a message first'; }
 
 function download(file) {
@@ -113,10 +115,11 @@ async function send(format, how) {
       done = 'Copied ✓'; note(format === 'mp4' ? 'Now open the chat and press Ctrl + V' : 'GIF copied. Good for email and Telegram; WhatsApp shows it still.');
     } else if (how === 'share') {
       await navigator.share({ files: [file] });
-    } else { download(file); note(`Saved in Downloads (${kb} KB)`); }
+    } else { download(file); note(way === 'save' ? `Saved in Downloads. Now ${touch ? 'add it to' : 'drag it into'} your chat.` : `Saved in Downloads (${kb} KB)`); }
   } catch (e) {
     if (e.name === 'NotAllowedError') note('Ready now. Press Share once more.');
-    else if (format === 'mp4' && e.message === 'video') { ready.mp4 = null; note('This phone could not make the video. Please use the GIF.'); }
+    else if (format === 'mp4' && e.message === 'video') { ready.mp4 = null; note('The video could not be made here. Please use the GIF.'); }
+    else if (e.message === 'old') note('Please update your browser, then try again.');
     else if (e.name !== 'AbortError') note(how === 'copy' ? 'Could not copy. Use Save GIF instead.' : 'That did not work. Please try again.');
   }
   clearTimeout(slow);
@@ -215,11 +218,12 @@ state.text = $('text').value;
 mark(); layoutBig(); layoutTiles(); changed(); requestAnimationFrame(frame);
 
 (async () => {
-  if (!phone) try { const r = await fetch('/api/copy'); if (r.ok && (await r.json()).copy) way = 'copy'; } catch { /* not on this PC */ }
-  if (way === 'save') {
+  if (!phone && ['localhost', '127.0.0.1'].includes(location.hostname)) try { const r = await fetch('/api/copy'); if (r.ok && (await r.json()).copy) way = 'copy'; } catch { /* not on this PC */ }
+  if (way === 'save' && touch) {
     try { if (navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'a.gif', { type: 'image/gif' })] })) way = 'share'; } catch { /* no sharing */ }
   }
-  $('second').textContent = { copy: 'Copy as GIF', share: 'Share as video', save: 'Save as video' }[way];
+  $('second').textContent = { copy: 'Copy as GIF', share: 'Share as video', save: 'Save as GIF' }[way];
+  $('second').hidden = !video;
   $('save').hidden = way === 'save'; if (phone) { $('save').textContent = 'Save'; $('whatsapp').hidden = !phone.hasWhatsApp(); }
   changed();
 })();

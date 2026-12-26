@@ -1,7 +1,9 @@
 # Animated Messages
 Type a message, pick an animation, press Copy, paste it in any chat. The message travels as a GIF (or a short video).
 
-Start: `node tools/serve.mjs`, then open http://localhost:8280
+Online: https://textanimator-one.vercel.app/ (Vercel publishes the `app` folder from every push to `main`; see `vercel.json`). Phones get Share, a PC gets Save video. Messages never leave the visitor's device.
+
+On this PC: `node tools/serve.mjs`, then open http://localhost:8280
 
 - `app/animations.js`: colours, letter styles and all animations. Add one line to `ANIMATIONS` to add an animation.
 - `app/worker.js`: makes the GIF and the MP4 in the background.
