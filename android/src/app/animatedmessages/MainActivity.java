@@ -30,9 +30,13 @@ public class MainActivity extends Activity {
     web.addJavascriptInterface(new Bridge(), "AnimatedPhone");
     web.setWebViewClient(new Client());
     web.setOnApplyWindowInsetsListener((v, in) -> { pad(in); return in; });
+    if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
     if (state == null) take(getIntent());
     web.loadUrl(HOME);
   }
+  /** Back first closes the list of ready messages, then leaves the app. */
+  private void back() { web.evaluateJavascript("!!(window.goBack&&goBack())", r -> { if (!"true".equals(r)) moveTaskToBack(true); }); }
+  @Override public void onBackPressed() { back(); }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); take(i); }
   @Override protected void onResume() { super.onResume(); web.onResume(); }
   @Override protected void onPause() { web.onPause(); super.onPause(); }

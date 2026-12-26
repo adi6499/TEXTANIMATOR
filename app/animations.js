@@ -264,6 +264,110 @@ const deco = {
     }
     c.restore();
   },
+  sea(c, s, q) {
+    deco.bubbles(c, s, q);
+    for (let i = 0; i < 6; i++) {
+      const p = frac(rnd(i, 5) + q), y = (i + 0.5) / 6 * s.H + Math.sin(q * TAU * 2 + i * 2) * 9;
+      emoji(c, ['🐠', '🐟', '🐡'][i % 3], s.W + 40 - p * (s.W + 80), y, 30 + rnd(i, 6) * 14, Math.sin(q * TAU * 3 + i) * 0.12, 0.9);
+    }
+  },
+  butterflies(c, s, q) {
+    for (let i = 0; i < 8; i++) {
+      const x = (rnd(i, 1) * 0.9 + 0.05) * s.W + Math.sin(q * TAU + i * 2) * 34, y = (rnd(i, 2) * 0.86 + 0.07) * s.H + Math.sin(q * TAU * 2 + i) * 20, flap = 0.35 + 0.65 * Math.abs(Math.sin(q * TAU * 6 + i));
+      c.save(); c.translate(x, y); c.rotate(Math.sin(q * TAU + i) * 0.4); c.fillStyle = PARTY[i % 6]; c.globalAlpha *= 0.9;
+      for (const d of [-1, 1]) {
+        c.beginPath(); c.ellipse(d * 9 * flap, -6, 10 * flap, 10, d * 0.4, 0, TAU); c.fill();
+        c.beginPath(); c.ellipse(d * 7 * flap, 7, 7 * flap, 7, 0, 0, TAU); c.fill();
+      }
+      c.fillStyle = s.dark ? '#ffffff' : '#3a2a2a'; c.fillRect(-1.3, -11, 2.6, 23); c.restore();
+    }
+  },
+  stars(c, s, q) {
+    for (let i = 0; i < 42; i++) dot(c, rnd(i, 1) * s.W, rnd(i, 2) * s.H, 1 + rnd(i, 3) * 1.8, '#ffffff', 0.35 + 0.6 * Math.abs(Math.sin(q * TAU * 2 + i * 1.7)));
+    for (const [at, x, y] of [[0.12, 60, 20], [0.55, 210, 8], [0.8, 20, 90]]) {
+      const p = (q - at) / 0.16; if (p <= 0 || p >= 1) continue;
+      c.save(); c.globalAlpha *= Math.sin(p * Math.PI); c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x + p * 260, y + p * 110); c.lineTo(x + p * 260 - 62, y + p * 110 - 26); c.stroke(); c.restore();
+      star(c, x + p * 260, y + p * 110, 11, '#fff3b0', Math.sin(p * Math.PI));
+    }
+  },
+  moon(c, s, q) {
+    for (let i = 0; i < 26; i++) star(c, rnd(i, 1) * s.W, rnd(i, 2) * s.H, (3 + rnd(i, 3) * 6) * Math.abs(Math.sin(q * TAU + i * 1.9)), '#ffe9a8', 0.8);
+    c.save(); c.translate(s.W - 66, 58); c.rotate(-0.35 + Math.sin(q * TAU) * 0.1); c.fillStyle = '#ffd86b';
+    c.beginPath(); c.arc(0, 0, 36, 0, TAU); c.fill(); c.fillStyle = s.look.bg; c.beginPath(); c.arc(16, -7, 31, 0, TAU); c.fill(); c.restore();
+  },
+  thunder(c, s, q) {
+    deco.rain(c, s, q);
+    for (const [at, x] of [[0.2, 0.22], [0.66, 0.76]]) {
+      const p = (q - at) / 0.13; if (p <= 0 || p >= 1) continue;
+      c.save(); c.globalAlpha *= (1 - p) * 0.45; c.fillStyle = '#ffffff'; c.fillRect(0, 0, s.W, s.H); c.restore();
+      c.save(); c.globalAlpha *= 1 - p * p; c.translate(x * s.W, 0); c.scale(1, s.H / 270); c.fillStyle = '#ffe14d'; c.beginPath();
+      for (const [a, b] of [[8, -6], [-30, 112], [-3, 106], [-24, 218], [40, 80], [12, 86], [42, -6]]) c.lineTo(a, b); c.fill(); c.restore();
+    }
+  },
+  coins(c, s, q) {
+    for (let i = 0; i < 20; i++) {
+      const p = frac(rnd(i) + q), r = 13 + rnd(i, 2) * 6, w = Math.cos(q * TAU * (2 + (i % 2)) + i);
+      c.save(); c.translate(rnd(i, 1) * s.W, p * (s.H + 50) - 25); c.scale(Math.abs(w) < 0.12 ? 0.12 : Math.abs(w), 1);
+      dot(c, 0, 0, r, '#d99a00'); dot(c, 0, 0, r * 0.84, '#ffcb2e'); c.fillStyle = '#9a6a00'; c.font = `700 ${Math.round(r * 1.2)}px 'Segoe UI',Roboto,sans-serif`; c.fillText('₹', 0, r * 0.43); c.restore();
+    }
+  },
+  sun(c, s, q) {
+    c.save(); c.translate(s.W / 2, s.H / 2); c.rotate(q * TAU / 7); c.fillStyle = s.look.id === 'yellow' ? '#ffb300' : '#ffc629'; c.globalAlpha *= 0.38;
+    for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, R = s.W; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a - 0.11) * R, Math.sin(a - 0.11) * R); c.lineTo(Math.cos(a + 0.11) * R, Math.sin(a + 0.11) * R); c.fill(); }
+    c.restore();
+  },
+  bigheart(c, s, q) {
+    const k = frac(q * 2), b = (at, w) => Math.exp(-(((k - at) / w) ** 2)), z = Math.min(s.H * 0.72, 260) * (1 + 0.1 * b(0.18, 0.07) + 0.06 * b(0.42, 0.08));
+    heart(c, s.W / 2, s.H / 2 + z * 0.17, z, '#ff5c86', s.dark ? 0.75 : 0.42);
+  },
+  sparkler(c, s, q) {
+    for (const [k, x] of [s.W * 0.13, s.W * 0.5, s.W * 0.87].entries()) {
+      const y = s.H - 46; c.save(); c.strokeStyle = s.dark ? '#c9c9d2' : '#77777f'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (k - 1) * 8, s.H + 4); c.stroke();
+      c.lineWidth = 2;
+      for (let i = 0; i < 26; i++) {
+        const p = frac(rnd(i, k) + q * 5), a = (i / 26 + rnd(i, k + 4) * 0.05) * TAU, L = 14 + rnd(i, k + 8) * 28;
+        c.strokeStyle = ['#ffb300', '#ff7a1a', '#ffd95e'][i % 3]; c.globalAlpha = 1 - p; c.beginPath();
+        c.moveTo(x + Math.cos(a) * L * p * 0.6, y + Math.sin(a) * L * p * 0.6); c.lineTo(x + Math.cos(a) * L * Math.min(1, p + 0.3), y + Math.sin(a) * L * Math.min(1, p + 0.3)); c.stroke();
+      }
+      c.restore(); star(c, x, y, 15 + 4 * Math.sin(q * TAU * 8 + k), '#ffcf40');
+    }
+  },
+  clap(c, s, q) {
+    for (let k = 0; k < 5; k++) { const p = Math.abs(Math.sin(q * TAU * 3 + k * 0.5)); emoji(c, '👏', s.W / 2 + (k - 2) * 78, s.H - 32 - p * 8, 38 + p * 9, (p - 0.5) * 0.3); }
+  },
+  winner(c, s, q) {
+    deco.confetti(c, s, q);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + q * TAU / 8, x = s.W / 2 + Math.cos(a) * 58, y = 46 + Math.sin(a) * 36; star(c, x, y, 6 + 3 * Math.sin(q * TAU * 2 + i), '#ffb300'); }
+    emoji(c, '🏆', s.W / 2, 48 + Math.sin(q * TAU * 2) * 4, 62, Math.sin(q * TAU) * 0.12);
+  },
+  holi(c, s, q) {
+    for (let i = 0; i < 16; i++) {
+      const p = frac(rnd(i) + q), k = out3(clamp(p * 5)), R = (26 + rnd(i, 3) * 34) * k, x = rnd(i, 1) * s.W, y = rnd(i, 2) * s.H, a = 0.62 * clamp((1 - p) * 2.5);
+      dot(c, x, y, R, PARTY[i % 6], a);
+      for (let j = 0; j < 7; j++) { const g = j / 7 * TAU + i, d = R * (1.15 + rnd(i * 9 + j, 4) * 0.5); dot(c, x + Math.cos(g) * d, y + Math.sin(g) * d, R * (0.1 + rnd(j, i) * 0.13), PARTY[i % 6], a); }
+    }
+  },
+  tiranga(c, s, q) {
+    const wave = (x, k) => Math.sin(x / s.W * TAU * 1.5 - q * TAU * 2 + k) * 6;
+    c.fillStyle = '#ff8f1f'; c.beginPath(); c.moveTo(0, 0); for (let x = 0; x <= s.W; x += 8) c.lineTo(x, 38 + wave(x, 0)); c.lineTo(s.W, 0); c.fill();
+    c.fillStyle = '#128a3a'; c.beginPath(); c.moveTo(0, s.H); for (let x = 0; x <= s.W; x += 8) c.lineTo(x, s.H - 38 + wave(x, 1)); c.lineTo(s.W, s.H); c.fill();
+    c.save(); c.translate(s.W / 2, s.H / 2); c.rotate(q * TAU / 12); c.globalAlpha *= 0.16; c.strokeStyle = '#0a2a8c'; c.lineWidth = 5; const R = s.H * 0.3;
+    c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke(); c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 24; i++) { c.moveTo(0, 0); c.lineTo(Math.cos(i / 24 * TAU) * R, Math.sin(i / 24 * TAU) * R); } c.stroke(); c.restore();
+  },
+  christmas(c, s, q) {
+    deco.snow(c, s, q);
+    for (const [k, ch] of ['🎄', '🎁', '🎅', '⛄', '🎄'].entries()) emoji(c, ch, s.W * (k + 0.5) / 5, s.H - 31 - (k % 4 ? Math.abs(Math.sin(q * TAU * 2 + k)) * 8 : 0), 46, Math.sin(q * TAU * 2 + k) * (k % 4 ? 0.12 : 0.04));
+  },
+  ghosts(c, s, q) {
+    for (let i = 0; i < 4; i++) {
+      const x = (i + 0.5) / 4 * s.W + Math.sin(q * TAU + i * 1.6) * 24, y = (i % 2 ? s.H - 40 : 38) + Math.sin(q * TAU * 2 + i) * 9;
+      c.save(); c.translate(x, y); c.rotate(Math.sin(q * TAU + i) * 0.15); c.globalAlpha *= 0.85; c.fillStyle = s.dark ? '#f1efff' : '#b3a2f5';
+      c.beginPath(); c.arc(0, -4, 21, Math.PI, TAU); c.lineTo(21, 22);
+      for (let k = 0; k < 4; k++) c.quadraticCurveTo(21 - k * 10.5 - 5.25, 22 + (k % 2 ? 9 : -9) * Math.cos(q * TAU * 3), 21 - (k + 1) * 10.5, 22);
+      c.fill(); dot(c, -7, -5, 3.6, '#1d1d2b'); dot(c, 7, -5, 3.6, '#1d1d2b'); c.fillStyle = '#1d1d2b'; c.beginPath(); c.ellipse(0, 5, 3.5, 5, 0, 0, TAU); c.fill(); c.restore();
+    }
+  },
 };
 
 /* ---------- the animations ----------
@@ -282,6 +386,48 @@ export const ANIMATIONS = [
     paint(c, s, (d) => [d.x, d.y, s.dotR], (d) => d.c || `hsl(${Math.floor(frac(d.x / s.W - q) * 24) * 15} 95% 62%)`); } },
   { id: 'dotwave', name: 'Dot wave', group: 'dots', kind: 'loop', T: 2, unit: 'line', dots: true, draw(c, s, q) {
     paint(c, s, (d) => { const w = Math.sin(q * TAU - d.x / 55); return [d.x, d.y + w * s.dotR * 1.3, s.dotR * (0.86 + 0.3 * w)]; }); } },
+  { id: 'dotrain', name: 'Dot rain', group: 'dots', kind: 'scene', unit: 'line', dots: true, len: 2, draw(c, s, e) {
+    paint(c, s, (d, i) => { const p = clamp((e - (1 - d.y / s.H) * 0.7 - rnd(i, 7) * 0.4) / 0.8); return p > 0 ? [d.x, d.y - (1 - bounce(p)) * (d.y + 20), s.dotR] : null; }); } },
+  { id: 'dotburst', name: 'Dot burst', group: 'dots', kind: 'loop', T: 3.4, unit: 'line', dots: true, draw(c, s, q) {
+    const k = Math.sin(clamp((q - 0.12) / 0.62) * Math.PI) ** 2;
+    paint(c, s, (d, i) => { const g = Math.atan2(d.y - s.H / 2, d.x - s.W / 2) + (rnd(i, 7) - 0.5) * 1.2, r = k * (50 + rnd(i, 8) * 190); return [d.x + Math.cos(g) * r, d.y + Math.sin(g) * r, s.dotR * (1 - 0.3 * k)]; }); } },
+  { id: 'dotspiral', name: 'Dot spiral', group: 'dots', kind: 'scene', unit: 'line', dots: true, len: 2, draw(c, s, e) {
+    paint(c, s, (d, i) => { const p = clamp((e - rnd(i, 7) * 0.5) / 1.4); if (p <= 0) return null; const k = 1 - inOut(p), x = d.x - s.W / 2, y = d.y - s.H / 2, g = k * 5, z = 1 + k * 1.2;
+      return [s.W / 2 + (x * Math.cos(g) - y * Math.sin(g)) * z, s.H / 2 + (x * Math.sin(g) + y * Math.cos(g)) * z, s.dotR * clamp(p * 3)]; }); } },
+  { id: 'magic', name: 'Magic wand', group: 'fun', kind: 'scene', unit: 'letter', len: 2, draw(c, s, e) {
+    const sweep = 1.45, at = (t) => [t / sweep * (s.W + 80) - 40, s.H * 0.5 + Math.sin(t * 5) * s.H * 0.2];
+    s.units.forEach((u) => { const p = clamp((e - (u.x + 40) / (s.W + 80) * sweep) / 0.4); if (p > 0) piece(c, s, u, { s: Math.max(0.01, back(p)), a: clamp(p * 3) }); });
+    for (let i = 0; i < 30; i++) { const t0 = i / 30 * sweep, k = (e - t0) / 0.7; if (k <= 0 || k >= 1) continue; const [x, y] = at(t0); star(c, x + (rnd(i, 1) - 0.5) * 70 * k, y + (rnd(i, 2) - 0.3) * 90 * k, 11 * (1 - k), PARTY[i % 6]); }
+    if (e < sweep + 0.1) { const [x, y] = at(e); c.save(); c.translate(x, y); c.rotate(0.5 + Math.sin(e * 10) * 0.2); c.fillStyle = s.dark ? '#e9e9f2' : '#4a3a6b'; c.beginPath(); c.roundRect(-4, 6, 8, 74, 4); c.fill(); star(c, 0, 0, 24, '#ffc21a'); c.restore(); } } },
+  { id: 'football', name: 'Bouncing ball', group: 'fun', kind: 'loop', T: 3, padTop: 62, draw(c, s, q) {
+    const x = q * (s.W + 80) - 40, h = Math.abs(Math.sin(q * Math.PI * 6)), top = Math.min(...s.units.map((u) => u.y)), hit = clamp(1 - h * 2.2);
+    for (const u of s.units) piece(c, s, u, { dy: u.line ? 0 : 15 * hit * Math.exp(-(((u.x - x) / (s.size * 0.8)) ** 2)) });
+    emoji(c, '⚽', x, top - s.size * 0.5 - 20 - h * Math.min(62, top - s.size * 0.5 - 26) + 15 * hit, 40, q * TAU * 3); } },
+  { id: 'curtain', name: 'Curtain', group: 'party', kind: 'scene', unit: 'line', len: 2.1, draw(c, s, e) {
+    const shut = out3(clamp(e / 0.4)), open = inOut(clamp((e - 0.75) / 1.2)), w = (s.W / 2 + 6) * shut * (1 - open);
+    if (e > 0.4) full(c, s); if (w < 1) return;
+    for (const d of [0, 1]) for (let i = 0; i < 6; i++) { const a = i / 6 * w; c.fillStyle = i % 2 ? '#a8142b' : '#c91f3a'; c.fillRect(d ? s.W - a - w / 6 - 0.6 : a, 0, w / 6 + 0.6, s.H); }
+    c.fillStyle = '#ffc83d'; c.fillRect(w - 5, 0, 5, s.H); c.fillRect(s.W - w, 0, 5, s.H); } },
+  { id: 'coins', name: 'Money rain', group: 'fun', kind: 'loop', T: 3, under: 'coins', unit: 'all', f: (q) => ({ s: 1 + 0.03 * Math.sin(q * TAU * 2) }) },
+  { id: 'clap', name: 'Clapping', group: 'party', kind: 'loop', T: 2, under: 'clap', padBottom: 68, unit: 'all', f: (q) => ({ s: 1 + 0.03 * Math.sin(q * TAU * 3) }) },
+  { id: 'winner', name: 'Winner', group: 'party', kind: 'loop', T: 3.2, under: 'winner', padTop: 86, unit: 'all', f: () => ({}) },
+  { id: 'ghosts', name: 'Ghosts', group: 'fun', kind: 'loop', T: 3.2, under: 'ghosts', unit: 'word', f: (q, u, s) => ({ dy: Math.sin(q * TAU * 2 + u.i) * s.size * 0.05 }) },
+  { id: 'sea', name: 'Under the sea', group: 'fun', kind: 'loop', T: 4, under: 'sea', f: (q, u, s) => ({ dy: Math.sin(q * TAU - u.x / 70) * s.size * 0.08 }) },
+  { id: 'sun', name: 'Sunshine', group: 'calm', kind: 'loop', T: 3, under: 'sun', unit: 'all', f: (q) => ({ s: 1 + 0.02 * Math.sin(q * TAU) }) },
+  { id: 'butterflies', name: 'Butterflies', group: 'love', kind: 'loop', T: 4, under: 'butterflies', unit: 'all', f: () => ({}) },
+  { id: 'bigheart', name: 'Big heart', group: 'love', kind: 'loop', T: 1.8, under: 'bigheart', unit: 'all', f: () => ({}) },
+  { id: 'swing', name: 'Swing', group: 'fun', kind: 'loop', T: 2.6, unit: 'line', draw(c, s, q) {
+    const u0 = s.units[0], top = u0.y - s.size * 0.44; c.save(); c.translate(s.W / 2, -70); c.rotate(Math.sin(q * TAU) * 0.085); c.translate(-s.W / 2, 70);
+    c.strokeStyle = s.look.fg; c.lineWidth = 2.5; c.beginPath(); for (const d of [-0.36, 0.36]) { c.moveTo(s.W / 2 + d * u0.w, -80); c.lineTo(s.W / 2 + d * u0.w, top + 6); } c.stroke(); full(c, s); c.restore(); } },
+  { id: 'stars', name: 'Shooting stars', group: 'calm', kind: 'loop', T: 4, under: 'stars', bg: '#0e1430', fg: '#ffffff', unit: 'all', f: () => ({}) },
+  { id: 'moon', name: 'Moon night', group: 'calm', kind: 'loop', T: 4, under: 'moon', padTop: 40, bg: '#14204a', fg: '#fff0c2', unit: 'all', f: () => ({}) },
+  { id: 'thunder', name: 'Thunder', group: 'bold', kind: 'loop', T: 3, under: 'thunder', bg: '#1b2238', fg: '#ffffff', unit: 'all', f: (q) => ({ s: 1 + 0.06 * Math.max(0, 1 - Math.abs(q - 0.24) * 25, 1 - Math.abs(q - 0.7) * 25) }) },
+  { id: 'holi', name: 'Holi colours', group: 'party', kind: 'loop', T: 3, under: 'holi', unit: 'all', f: () => ({}) },
+  { id: 'sparkler', name: 'Phuljhadi', group: 'party', kind: 'loop', T: 2, under: 'sparkler', padBottom: 84, unit: 'all', f: () => ({}) },
+  { id: 'tiranga', name: 'Tiranga', group: 'party', kind: 'loop', T: 3, under: 'tiranga', padTop: 44, padBottom: 44, bg: '#ffffff', fg: '#0a2a6b', unit: 'all', f: () => ({}) },
+  { id: 'christmas', name: 'Christmas', group: 'party', kind: 'loop', T: 4, under: 'christmas', padBottom: 66, unit: 'all', f: () => ({}) },
+  { id: 'slide', name: 'Slide in', group: 'bold', kind: 'enter', unit: 'line', step: 0.25, dur: 0.6, f: (p, u, s) => ({ dx: (1 - out3(p)) * s.W * (u.i % 2 ? 1 : -1) }) },
+  { id: 'swirl', name: 'Swirl', group: 'calm', kind: 'enter', step: 0.05, dur: 1, f: (p, u, s) => { const k = 1 - out3(p), g = k * 5; return { dx: Math.cos(g) * k * 130, dy: Math.sin(g) * k * 130, s: 0.3 + 0.7 * (1 - k), a: clamp(p * 3) }; } },
   { id: 'emojirain', name: 'Emoji rain', group: 'fun', kind: 'loop', T: 3.4, under: 'emojirain', unit: 'all', f: (q) => ({ s: 1 + 0.03 * Math.sin(q * TAU * 2) }) },
   { id: 'cat', name: 'Peeking cat', group: 'fun', kind: 'loop', T: 3.6, under: 'cat', padBottom: 78, unit: 'all', f: () => ({}) },
   { id: 'train', name: 'Train', group: 'fun', kind: 'scene', unit: 'line', len: 2.6, draw(c, s, e) {
@@ -385,13 +531,13 @@ function wrap(c, text, maxW, breakLong) {
   return lines;
 }
 
-function fit(c, text, font, W, heights, padBottom = 0) {
+function fit(c, text, font, W, heights, pads = 0) {
   const maxW = W - 64;
   for (const [H, min] of heights) {
     for (let size = 128; size >= min; size -= 2) {
       c.font = fontAt(font, size);
       const lines = wrap(c, text, maxW, size <= 20);
-      if (lines && lines.length * size * 1.28 <= H - 52 - padBottom) return { H, size, lines };
+      if (lines && lines.length * size * 1.28 <= H - 52 - pads) return { H, size, lines };
     }
   }
   const [H] = heights[heights.length - 1];
@@ -399,10 +545,10 @@ function fit(c, text, font, W, heights, padBottom = 0) {
   return { H, size: 14, lines: wrap(c, text, maxW, true) };
 }
 
-function place(c, box, font, W, unit, padBottom = 0) {
+function place(c, box, font, W, unit, padBottom = 0, padTop = 0) {
   const { H, size, lines } = box, lh = size * 1.28, units = [];
   c.font = fontAt(font, size);
-  const top = (H - padBottom - lines.length * lh) / 2;
+  const top = padTop + (H - padTop - padBottom - lines.length * lh) / 2;
   lines.forEach((line, li) => {
     const lw = c.measureText(line).width, x0 = (W - lw) / 2, y = top + li * lh + lh / 2;
     const add = (t, start) => {
@@ -429,10 +575,10 @@ export function makeScene(c, { text, anim, look, font, fixedH }) {
   const L0 = LOOKS.find((l) => l.id === look) || LOOKS[0], F = FONTS.find((f) => f.id === font) || FONTS[0];
   const glow = ['#ff4fd8', '#39e6ff', '#4d9bff', '#3dff9a', '#ff5c8a', '#ffe34d', '#ff9040', '#b48cff'][LOOKS.indexOf(L0)];
   const L = A.bg ? { ...L0, bg: A.bg, fg: A.neon ? glow : A.fg } : L0;     // boards and neon signs are always dark
-  const W = BASE_W, pad = A.padBottom || 0, clean = text.trim() || ' ';
-  const box = fit(c, clean, F, W, fixedH ? [[fixedH, 16]] : TALL, pad);
+  const W = BASE_W, pad = A.padBottom || 0, padT = A.padTop || 0, clean = text.trim() || ' ';
+  const box = fit(c, clean, F, W, fixedH ? [[fixedH, 16]] : TALL, pad + padT);
   const unit = A.unit === 'all' ? 'line' : A.unit || 'letter';
-  const s = { A, look: L, font: F, W, H: box.H, size: box.size, units: place(c, box, F, W, unit, pad), pad,
+  const s = { A, look: L, font: F, W, H: box.H, size: box.size, units: place(c, box, F, W, unit, pad, padT), pad, padT,
     dark: parseInt(L.bg.slice(1, 3), 16) * 0.3 + parseInt(L.bg.slice(3, 5), 16) * 0.59 + parseInt(L.bg.slice(5, 7), 16) * 0.11 < 110 };
   s.zoom = (ctx) => ctx.getTransform().a;            // shadows ignore canvas scaling
   const found = letters(clean).filter((g) => /\p{Extended_Pictographic}/u.test(g)); s.emojis = found.length ? [...new Set(found)] : ['😂', '❤️', '🎉', '😍'];
@@ -470,7 +616,7 @@ function piece(c, s, u, m, size = s.size, t = u.t) {
 }
 // Scale the whole message about its own centre, not line by line.
 function whole(c, s, m, draw) {
-  c.save(); const k = m.s ?? 1, cy = (s.H - s.pad) / 2;
+  c.save(); const k = m.s ?? 1, cy = (s.H - s.pad + s.padT) / 2;
   c.globalAlpha *= clamp(m.a ?? 1); c.translate(s.W / 2, cy); c.scale(k, k); c.translate(-s.W / 2, -cy); draw(); c.restore();
 }
 

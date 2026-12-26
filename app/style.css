@@ -20,10 +20,16 @@ textarea:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 1px va
 .ready { display:flex; gap:8px; overflow-x:auto; margin-top:10px; scrollbar-width:none; }
 .ready[hidden],.link[hidden] { display:none; }
 .ready button { flex:none; }
-#dice { margin-left:auto; flex:none; }
+#dice,#close { margin-left:auto; flex:none; }
+.ready .more-ready { background:var(--blue); border-color:var(--blue); color:var(--on); }
+dialog { width:min(720px,calc(100vw - 24px)); max-width:none; max-height:min(86vh,820px); border:1px solid var(--line); border-radius:20px; background:var(--bg); color:var(--ink); padding:0 20px 20px; overscroll-behavior:contain; }
+dialog::backdrop { background:rgb(0 0 0 / .45); }
+dialog .top { position:sticky; top:0; background:var(--bg); padding:16px 0 10px; margin:0; }
+dialog h2 { font-size:14px; font-weight:600; color:var(--soft); margin:16px 0 8px; }
+.set { display:flex; flex-wrap:wrap; gap:8px; }
 .fonts,#fonts { min-width:0; overflow-x:auto; scrollbar-width:none; }
 #fonts button { flex:none; }
-.ready button,#dice,.fonts button,.chips button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 14px; font-size:14px; min-height:34px; }
+.ready button,.set button,#dice,#close,.fonts button,.chips button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:6px 14px; font-size:14px; min-height:34px; }
 .fonts button[aria-pressed=true],.chips button[aria-pressed=true] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
 .main { width:100%; border:0; border-radius:14px; background:var(--blue); color:var(--on); font-size:18px; font-weight:600; padding:14px; margin-top:4px; transition:transform .15s; }
 .main:active:not(:disabled) { transform:scale(.98); }

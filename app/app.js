@@ -33,7 +33,8 @@ function layoutBig() {
 }
 function layoutTiles() {
   const text = shortText();
-  for (const t of tiles) t.scene = makeScene(t.c, { text, anim: t.id, look: state.look, font: state.font, fixedH: 250 });
+  // Only tiles on the screen are prepared; the others wait until they are scrolled to.
+  for (const t of tiles) { t.scene = null; t.want = { text, anim: t.id, look: state.look, font: state.font, fixedH: 250 }; }
 }
 let lastTiles = 0;
 function frame(now) {
@@ -44,6 +45,7 @@ function frame(now) {
   lastTiles = now;
   for (const t of tiles) {
     if (!t.seen || t.el.hidden) continue;
+    if (!t.scene) { t.c.setTransform(1, 0, 0, 1, 0, 0); t.scene = makeScene(t.c, t.want); }
     const still = calmMotion.matches && !t.hover;
     if (still && t.drawn === t.scene) continue;
     t.c.setTransform(t.k, 0, 0, t.k, 0, 0); render(t.c, t.scene, still ? 0 : now / 1000); t.drawn = t.scene;
@@ -148,7 +150,7 @@ for (const [id, name] of GROUPS) {
   b.onclick = () => { state.group = id; for (const t of tiles) t.el.hidden = id !== 'all' && ANIMATIONS.find((a) => a.id === t.id).group !== id; mark(); };
   $('chips').append(b);
 }
-const eye = new IntersectionObserver((es) => { for (const e of es) tiles.find((t) => t.el === e.target).seen = e.isIntersecting; }, { rootMargin: '80px' });
+const eye = new IntersectionObserver((es) => { for (const e of es) tiles.find((t) => t.el === e.target).seen = e.isIntersecting; }, { rootMargin: '260px' });
 tiles.forEach((t) => eye.observe(t.el));
 
 let settle;
@@ -163,17 +165,43 @@ $('whatsapp').onclick = () => send('gif', 'whatsapp');
 $('save').onclick = () => send('gif', 'save');
 
 /* ---------- fun extras ---------- */
-const READY = [['Good morning ☀️', 'rise', 'yellow'], ['Happy birthday! 🎂', 'gift', 'pink'], ['Thank you 🙏', 'petals', 'white'], ['Congratulations! 🎉', 'countdown', 'white'],
-  ['Happy New Year! 🎆', 'fireworks', 'navy'], ['I love you ❤️', 'hearts', 'pink'], ['Sorry 🥺', 'rain', 'blue'], ['Good night 🌙', 'snow', 'navy'], ['Party time! 🕺', 'disco', 'black'],
-  ['शुभ प्रभात 🌸', 'petals', 'yellow'], ['गणपती बाप्पा मोरया! 🙏', 'diyas', 'orange'], ['धन्यवाद 🙏', 'dots', 'green'], ['OK 👍', 'stamp', 'green'], ['Miss you 🥹', 'cat', 'blue'], ['Let’s go! 🚀', 'rocket', 'black']];
+// [message, animation, colour]
+const READY = {
+  'Every day': [['Good morning ☀️', 'sun', 'yellow'], ['Good afternoon 🌤️', 'rise', 'blue'], ['Good evening 🌆', 'fade', 'orange'], ['Good night 🌙', 'moon', 'navy'], ['Hello! 👋', 'wave', 'white'], ['How are you? 😊', 'typing', 'white'],
+    ['Thank you 🙏', 'petals', 'white'], ['Welcome! 🤗', 'pop', 'green'], ['Sorry 🥺', 'rain', 'blue'], ['OK 👍', 'stamp', 'green'], ['Yes! ✅', 'jump', 'green'], ['No ❌', 'shake', 'white'], ['Take care 💚', 'butterflies', 'green'], ['Have a great day! 🌈', 'rainbow', 'white']],
+  'Wishes': [['Happy birthday! 🎂', 'gift', 'pink'], ['Happy anniversary! 💞', 'bigheart', 'pink'], ['Congratulations! 🎉', 'countdown', 'white'], ['Best of luck! 🍀', 'magic', 'green'], ['Get well soon 💐', 'petals', 'pink'], ['Well done! 👏', 'clap', 'yellow'],
+    ['You are a champion! 🏆', 'winner', 'navy'], ['Happy journey! ✈️', 'rocket', 'blue'], ['Welcome baby! 👶', 'balloons', 'blue'], ['Happy new home! 🏠', 'lights', 'yellow'], ['Happy married life! 💍', 'hearts', 'pink'], ['So proud of you! 🌟', 'sparkle', 'navy']],
+  'Festivals': [['Happy New Year! 🎆', 'fireworks', 'navy'], ['Welcome 2027! ✨', 'countdown', 'black'], ['Merry Christmas! 🎄', 'christmas', 'navy'], ['Happy Makar Sankranti! 🪁', 'kites', 'blue'], ['Happy Republic Day! 🧡🤍💚', 'tiranga', 'white'], ['Happy Maha Shivratri 🔱', 'moon', 'navy'],
+    ['Happy Holi! 🎨', 'holi', 'white'], ['Happy Gudi Padwa! 🚩', 'petals', 'orange'], ['Eid Mubarak! 🌙', 'moon', 'navy'], ['Happy Ram Navami 🏹', 'diyas', 'orange'], ['Happy Independence Day! 🧡🤍💚', 'tiranga', 'white'], ['Happy Raksha Bandhan! 🎀', 'hearts', 'yellow'],
+    ['Happy Janmashtami! 🦚', 'music', 'blue'], ['Happy Ganesh Chaturthi! 🌺', 'diyas', 'orange'], ['Happy Navratri! 💃', 'dance', 'pink'], ['Happy Dussehra! 🏹', 'fire', 'orange'], ['Happy Diwali! 🪔', 'sparkler', 'navy'], ['Happy Bhai Dooj! 💛', 'lights', 'yellow']],
+  'Love': [['I love you ❤️', 'hearts', 'pink'], ['Miss you 🥹', 'cat', 'blue'], ['You are special 💖', 'bigheart', 'white'], ['Thinking of you 💭', 'typing', 'pink'], ['You made my day 😊', 'sun', 'yellow'], ['Best friends forever 👯', 'dance', 'yellow'], ['Love you Maa ❤️', 'butterflies', 'pink'], ['Love you Papa ❤️', 'beat', 'blue'], ['Hugs! 🤗', 'jelly', 'orange']],
+  'Funny': [['LOL 😂', 'emojirain', 'yellow'], ['Party time! 🕺', 'disco', 'black'], ['Let’s go! 🚀', 'rocket', 'black'], ['Boo! 👻', 'ghosts', 'black'], ['What a shot! 🏏', 'cricket', 'green'], ['Goal! ⚽', 'football', 'green'], ['I am hungry 🍕', 'shake', 'orange'], ['Chai time ☕', 'swing', 'yellow'],
+    ['Salary day! 💰', 'coins', 'green'], ['Weekend! 🎉', 'confetti', 'white'], ['Not again 🙈', 'monkeys', 'white'], ['I am on fire! 🔥', 'fire', 'black'], ['Monday again 😴', 'domino', 'blue'], ['Coming in 5 minutes 😅', 'train', 'white']],
+  'Work': [['Meeting in 10 minutes ⏰', 'stamp', 'yellow'], ['On my way 🚗', 'slide', 'white'], ['Call me when free 📞', 'shake', 'green'], ['Order received. Thank you! 📦', 'rise', 'white'], ['Payment received. Thank you! ✅', 'pop', 'green'], ['Order dispatched 🚚', 'slide', 'blue'], ['Please check your email 📧', 'type', 'white'],
+    ['Great work, team! 👏', 'clap', 'blue'], ['Offer ends today! ⏳', 'neon', 'black'], ['Target achieved! 🎯', 'winner', 'navy'], ['Office closed tomorrow 🏖️', 'dotboard', 'black'], ['Thank you for your business 🤝', 'fade', 'navy']],
+  'हिंदी': [['शुभ प्रभात 🌸', 'petals', 'yellow'], ['शुभ रात्रि 🌙', 'moon', 'navy'], ['धन्यवाद 🙏', 'dots', 'green'], ['नमस्ते 🙏', 'wave', 'orange'], ['जन्मदिन मुबारक हो! 🎂', 'gift', 'pink'], ['बहुत बहुत बधाई! 🎉', 'confetti', 'white'], ['नव वर्ष की शुभकामनाएँ! 🎆', 'fireworks', 'navy'],
+    ['शुभ दीपावली! 🪔', 'sparkler', 'navy'], ['होली मुबारक! 🎨', 'holi', 'white'], ['गणतंत्र दिवस की शुभकामनाएँ 🧡🤍💚', 'tiranga', 'white'], ['जय श्री राम 🚩', 'diyas', 'orange'], ['जय माता दी 🌺', 'petals', 'pink'], ['क्या बात है! 👏', 'clap', 'yellow'], ['चाय पीने चलें? ☕', 'swing', 'yellow']],
+  'मराठी': [['शुभ सकाळ ☀️', 'sun', 'yellow'], ['शुभ रात्री 🌙', 'moon', 'navy'], ['गणपती बाप्पा मोरया! 🙏', 'diyas', 'orange'], ['वाढदिवसाच्या हार्दिक शुभेच्छा! 🎂', 'gift', 'pink'], ['हार्दिक अभिनंदन! 🎉', 'confetti', 'white'], ['नवीन वर्षाच्या शुभेच्छा! 🎆', 'fireworks', 'navy'],
+    ['तिळगुळ घ्या, गोड गोड बोला! 🪁', 'kites', 'yellow'], ['गुढीपाडव्याच्या शुभेच्छा! 🚩', 'petals', 'orange'], ['जय महाराष्ट्र! 🚩', 'stamp', 'orange'], ['मनःपूर्वक आभार 🙏', 'dots', 'green'], ['जय जय राम कृष्ण हरी 🙏', 'music', 'orange'], ['लय भारी! 👌', 'jump', 'yellow'], ['काळजी घ्या 💚', 'butterflies', 'green']],
+};
+const EVERY = Object.values(READY).flat();
+const FIRST = ['Happy New Year! 🎆', 'Good morning ☀️', 'Happy birthday! 🎂', 'Thank you 🙏', 'Congratulations! 🎉', 'I love you ❤️', 'LOL 😂', 'शुभ प्रभात 🌸', 'गणपती बाप्पा मोरया! 🙏', 'Good night 🌙', 'OK 👍'];
 function show() { mark(); layoutBig(); layoutTiles(); changed(); if (innerWidth > 860) $('grid').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-for (const [text, anim, look] of READY) {
+function readyButton([text, anim, look]) {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
-  b.onclick = () => { $('text').value = state.text = text; Object.assign(state, { anim, look }); $('ready').hidden = false; show(); };
-  $('ready').append(b);
+  b.onclick = () => { $('text').value = state.text = text; Object.assign(state, { anim, look }); $('ready').hidden = false; $('all').close(); show(); if (innerWidth <= 860) scrollTo({ top: 0 }); };
+  return b;
 }
+const more = document.createElement('button'); more.type = 'button'; more.className = 'more-ready'; more.textContent = 'All messages'; more.onclick = () => $('all').showModal();
+$('ready').append(more, ...FIRST.map((t) => readyButton(EVERY.find((r) => r[0] === t))));
+for (const [name, list] of Object.entries(READY)) {
+  const h = document.createElement('h2'), box = document.createElement('div'); h.textContent = name; box.className = 'set'; box.append(...list.map(readyButton)); $('lists').append(h, box);
+}
+$('all').onclick = (e) => { if (e.target === $('all')) $('all').close(); };
+$('close').onclick = () => $('all').close();
+window.goBack = () => { const was = $('all').open; $('all').close(); return was; };      // the phone's Back button closes the list first
 // Ready messages step aside once you write your own.
-$('text').addEventListener('input', () => { $('ready').hidden = !!typed() && !READY.some((r) => r[0] === typed()); });
+$('text').addEventListener('input', () => { $('ready').hidden = !!typed() && !EVERY.some((r) => r[0] === typed()); });
 $('dice').onclick = () => {
   const other = (list, now) => { const l = list.filter((x) => x.id !== now); return l[Math.floor(Math.random() * l.length)].id; };
   state.group = 'all'; for (const t of tiles) t.el.hidden = false;
