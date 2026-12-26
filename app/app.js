@@ -1,0 +1,164 @@
+import { ANIMATIONS, LOOKS, FONTS, makeScene, render } from './animations.js';
+
+const $ = (id) => document.getElementById(id);
+const SAMPLE = 'Hello! 👋';
+const GROUPS = [['all', 'All'], ['fun', 'Fun'], ['party', 'Celebrate'], ['love', 'Love'], ['calm', 'Calm'], ['bold', 'Bold']];
+const kept = (() => { try { return JSON.parse(localStorage.getItem('style')) || {}; } catch { return {}; } })();
+const has = (list, id) => list.some((x) => x.id === id);
+const state = {
+  text: '', group: 'all',
+  anim: has(ANIMATIONS, kept.anim) ? kept.anim : 'pop',
+  look: has(LOOKS, kept.look) ? kept.look : 'white',
+  font: has(FONTS, kept.font) ? kept.font : 'clean',
+};
+const typed = () => state.text.trim();
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ---------- live previews ---------- */
+const big = $('big'), bigC = big.getContext('2d');
+let bigScene, bigStart = performance.now();
+const tiles = [];
+
+function shortText() {                    // the small tiles show the beginning of a long message
+  const t = (typed() || SAMPLE).replace(/\s+/g, ' ');
+  if (t.length <= 26) return t;
+  const cut = t.slice(0, 26).replace(/\s+\S*$/, '');
+  return cut.length > 24 ? t : cut + '…';
+}
+function layoutBig() {
+  bigScene = makeScene(bigC, { ...state, text: typed() || SAMPLE });
+  const k = Math.min(2, Math.max(1, devicePixelRatio || 1)) ;
+  big.width = bigScene.W * k; big.height = bigScene.H * k; big.k = k;
+  bigStart = performance.now();
+}
+function layoutTiles() {
+  const text = shortText();
+  for (const t of tiles) t.scene = makeScene(t.c, { text, anim: t.id, look: state.look, font: state.font, fixedH: 250 });
+}
+let lastTiles = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  bigC.setTransform(big.k, 0, 0, big.k, 0, 0);
+  render(bigC, bigScene, (now - bigStart) / 1000);
+  if (now - lastTiles < 32) return;
+  lastTiles = now;
+  for (const t of tiles) {
+    if (!t.seen || t.el.hidden) continue;
+    const still = calmMotion.matches && !t.hover;
+    if (still && t.drawn === t.scene) continue;
+    t.c.setTransform(t.k, 0, 0, t.k, 0, 0); render(t.c, t.scene, still ? 0 : now / 1000); t.drawn = t.scene;
+  }
+}
+
+/* ---------- making the file in the background ---------- */
+const worker = new Worker('worker.js', { type: 'module' });
+let job = 0, timer; const ready = { gif: null, mp4: null }, waiting = new Map();
+worker.onmessage = ({ data }) => {
+  const w = waiting.get(data.id); waiting.delete(data.id);
+  if (!w) return;
+  if (data.error) w.reject(new Error(data.error));
+  else w.resolve(new File([data.bytes], `message.${data.format}`, { type: data.format === 'gif' ? 'image/gif' : 'video/mp4' }));
+};
+function make(format) {                   // the same message is never made twice
+  if (!ready[format]) {
+    const id = ++job;
+    ready[format] = new Promise((resolve, reject) => { waiting.set(id, { resolve, reject }); });
+    ready[format].catch(() => {});
+    worker.postMessage({ id, format, text: typed(), anim: state.anim, look: state.look, font: state.font });
+  }
+  return ready[format];
+}
+function changed() {
+  ready.gif = ready.mp4 = null; clearTimeout(timer); note('');
+  const on = !!typed();
+  for (const b of [$('go'), $('asVideo'), $('save')]) b.disabled = !on;
+  label();
+  if (on) timer = setTimeout(() => make('gif'), 350);
+  try { localStorage.setItem('style', JSON.stringify({ anim: state.anim, look: state.look, font: state.font })); } catch { /* private window */ }
+}
+
+/* ---------- sending ---------- */
+let way = 'save';                         // 'copy' on this PC, 'share' on phones, otherwise 'save'
+const note = (t) => { $('note').textContent = t; };
+const WORDS = { copy: 'Copy', share: 'Share', save: 'Save GIF' };
+function label() { $('go').textContent = typed() ? WORDS[way] : 'Type a message first'; }
+
+function download(file) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+async function send(format, how) {
+  const buttons = [$('go'), $('asVideo'), $('save')], main = $('go');
+  buttons.forEach((b) => { b.disabled = true; });
+  const slow = setTimeout(() => { main.textContent = 'Getting it ready…'; }, 150);
+  let done = '';
+  try {
+    const file = await make(format), kb = Math.round(file.size / 1024);
+    if (how === 'copy') {
+      const r = await fetch('/api/copy', { method: 'POST', body: file });
+      if (!r.ok) throw new Error('copy');
+      done = 'Copied ✓'; note('Now open the chat and press Ctrl + V');
+    } else if (how === 'share') {
+      await navigator.share({ files: [file] });
+    } else { download(file); note(`Saved in Downloads (${kb} KB)`); }
+  } catch (e) {
+    if (e.name === 'NotAllowedError') note('Ready now. Press Share once more.');
+    else if (e.name !== 'AbortError') note(how === 'copy' ? 'Could not copy. Use Save GIF instead.' : 'That did not work. Please try again.');
+  }
+  clearTimeout(slow);
+  buttons.forEach((b) => { b.disabled = !typed(); }); label();
+  if (done) { main.textContent = done; setTimeout(label, 1800); }
+}
+
+/* ---------- controls ---------- */
+function group(box, list, key, build) {
+  for (const x of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.id = x.id; build(b, x);
+    b.onclick = () => { state[key] = x.id; mark(); layoutBig(); if (key !== 'anim') layoutTiles(); changed(); };
+    box.append(b);
+  }
+}
+function mark() {
+  for (const [box, key] of [['looks', 'look'], ['fonts', 'font'], ['grid', 'anim'], ['chips', 'group']]) {
+    for (const b of $(box).children) b.setAttribute('aria-pressed', String(b.dataset.id === state[key]));
+  }
+}
+group($('looks'), LOOKS, 'look', (b, x) => { b.style.background = x.bg; b.style.color = x.fg; b.textContent = 'A'; b.title = x.name; b.setAttribute('aria-label', x.name); });
+group($('fonts'), FONTS, 'font', (b, x) => { b.textContent = x.name; b.style.font = x.css.replace('$px', '14px'); });
+group($('grid'), ANIMATIONS, 'anim', (b, x) => {
+  b.className = 'tile';
+  const cv = document.createElement('canvas'); cv.width = 480; cv.height = 250; cv.setAttribute('aria-hidden', 'true');
+  b.append(cv, x.name);
+  const t = { id: x.id, el: b, c: cv.getContext('2d'), k: 1, seen: false };
+  b.onpointerenter = () => { t.hover = true; }; b.onpointerleave = () => { t.hover = false; };
+  tiles.push(t);
+});
+for (const [id, name] of GROUPS) {
+  const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.textContent = name;
+  b.onclick = () => { state.group = id; for (const t of tiles) t.el.hidden = id !== 'all' && ANIMATIONS.find((a) => a.id === t.id).group !== id; mark(); };
+  $('chips').append(b);
+}
+const eye = new IntersectionObserver((es) => { for (const e of es) tiles.find((t) => t.el === e.target).seen = e.isIntersecting; }, { rootMargin: '80px' });
+tiles.forEach((t) => eye.observe(t.el));
+
+let settle;
+$('text').oninput = () => {
+  state.text = $('text').value; layoutBig(); changed();
+  clearTimeout(settle); settle = setTimeout(layoutTiles, 120);
+};
+$('text').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && typed()) { e.preventDefault(); $('go').click(); } };
+$('go').onclick = () => send('gif', way);
+$('asVideo').onclick = () => send('mp4', way);
+$('save').onclick = () => send('gif', 'save');
+
+state.text = $('text').value;
+mark(); layoutBig(); layoutTiles(); changed(); requestAnimationFrame(frame);
+
+(async () => {
+  try { const r = await fetch('/api/copy'); if (r.ok && (await r.json()).copy) way = 'copy'; } catch { /* not on this PC */ }
+  if (way !== 'copy') {
+    try { if (navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'a.gif', { type: 'image/gif' })] })) way = 'share'; } catch { /* no sharing */ }
+  }
+  $('asVideo').textContent = { copy: 'Copy as video', share: 'Share as video', save: 'Save as video' }[way];
+  $('save').hidden = way === 'save'; label();
+})();
