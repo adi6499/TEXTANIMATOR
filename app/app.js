@@ -39,13 +39,15 @@ function layoutTiles() {
 let lastTiles = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if ($('all').open) return;                 // nothing behind the open list needs drawing
   bigC.setTransform(big.k, 0, 0, big.k, 0, 0);
   render(bigC, bigScene, (now - bigStart) / 1000);
   if (now - lastTiles < 32) return;
   lastTiles = now;
+  let prepared = 0;                          // new tiles are prepared one per round, so scrolling never sticks
   for (const t of tiles) {
     if (!t.seen || t.el.hidden) continue;
-    if (!t.scene) { t.c.setTransform(1, 0, 0, 1, 0, 0); t.scene = makeScene(t.c, t.want); }
+    if (!t.scene) { if (prepared++) continue; t.c.setTransform(1, 0, 0, 1, 0, 0); t.scene = makeScene(t.c, t.want); }
     const still = calmMotion.matches && !t.hover;
     if (still && t.drawn === t.scene) continue;
     t.c.setTransform(t.k, 0, 0, t.k, 0, 0); render(t.c, t.scene, still ? 0 : now / 1000); t.drawn = t.scene;
@@ -150,7 +152,7 @@ for (const [id, name] of GROUPS) {
   b.onclick = () => { state.group = id; for (const t of tiles) t.el.hidden = id !== 'all' && ANIMATIONS.find((a) => a.id === t.id).group !== id; mark(); };
   $('chips').append(b);
 }
-const eye = new IntersectionObserver((es) => { for (const e of es) tiles.find((t) => t.el === e.target).seen = e.isIntersecting; }, { rootMargin: '260px' });
+const eye = new IntersectionObserver((es) => { for (const e of es) tiles.find((t) => t.el === e.target).seen = e.isIntersecting; }, { rootMargin: '80px' });
 tiles.forEach((t) => eye.observe(t.el));
 
 let settle;
